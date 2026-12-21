@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Ganelaamu Admin Control Panel</title>
+<meta name="description" content="Manage shops, listings, and storefronts across the Maldives.">
+<meta name="theme-color" content="#f6f7f4">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" sizes="any">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preload" href="/assets/fonts/hanken-grotesk-latin-wght-normal-CaVRRdDk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-wght-normal-DLoelf7F.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  (function () {
+    var mode = 'light';
+    try {
+      var saved = localStorage.getItem('ganelaamu-theme');
+      if (saved === 'dark') mode = 'dark';
+    } catch (error) {
+      /* storage may be blocked */
+    }
+    document.documentElement.setAttribute('data-theme', mode);
+  })();
+</script>
+<link rel="stylesheet" href="/assets/site.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  (function () {
+    var path = location.pathname.replace(/\/$/, '');
+    if (path === '/login' || path === '/profile-setup') return;
+    var client = window.supabase && window.supabase.createClient(
+      'https://okapvupozbtrbaeqgqof.supabase.co',
+      'sb_publishable_AfCsX6IpwqtC52V1rIvbrg_2sE8Ui__'
+    );
+    if (!client) return;
+    client.auth.getSession().then(function (result) {
+      var session = result.data && result.data.session;
+      if (!session) {
+        window.location.replace('/login');
+        return;
+      }
+      if (path === '/admin') return;
+      try {
+        if (localStorage.getItem('ganelaamu-profile-v1')) return;
+      } catch (error) {
+        /* storage may be blocked */
+      }
+      client.from('profiles').select('id').eq('id', session.user.id).maybeSingle().then(function (response) {
+        if (response && !response.error && response.data) return;
+        window.location.replace('/profile-setup');
+      });
+    });
+  })();
+</script>
+</head>
+<body class="admin-page">
+<style>
+  .admin-page {
+    background: #0f1411;
+    color: #e5e7eb;
+    font-family: 'Hanken Grotesk', system-ui, sans-serif;
+    min-height: 100vh;
+    padding: 0;
+    margin: 0;
+  }
+  .admin-header {
+    background: #17201a;
+    border-bottom: 1px solid #233128;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: #ffffff;
+    text-decoration: none;
+  }
+  .admin-badge {
+    background: #12a150;
+    color: #ffffff;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .admin-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .admin-user-pill {
+    background: #233128;
+    color: #9ca3af;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .admin-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+  .admin-btn-primary {
+    background: #12a150;
+    color: #ffffff;
+  }
+  .admin-btn-primary:hover {
+    background: #0f8542;
+  }
+  .admin-btn-outline {
+    background: transparent;
+    color: #d1d5db;
+    border: 1px solid #374151;
+  }
+  .admin-btn-outline:hover {
+    background: #1f2937;
+  }
+  .admin-btn-danger {
+    background: #dc2626;
+    color: #fff;
+  }
+  .admin-btn-danger:hover {
+    background: #b91c1c;
+  }
+  .admin-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  .admin-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: #17201a;
+    border: 1px solid #233128;
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .stat-card-title {
+    font-size: 0.8rem;
+    color: #9ca3af;
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .stat-card-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #ffffff;
+    font-family: 'Bricolage Grotesque', sans-serif;
+  }
+  .admin-toolbar {
+    background: #17201a;
+    border: 1px solid #233128;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .admin-search-input {
+    flex: 1;
+    min-width: 240px;
+    background: #0f1411;
+    border: 1px solid #2c3831;
+    color: #ffffff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .admin-search-input:focus {
+    border-color: #12a150;
+  }
+  .admin-select {
+    background: #0f1411;
+    border: 1px solid #2c3831;
+    color: #ffffff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    outline: none;
+    cursor: pointer;
+  }
+  .admin-table-wrap {
+    background: #17201a;
+    border: 1px solid #233128;
+    border-radius: 12px;
+    overflow-x: auto;
+  }
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.9rem;
+  }
+  .admin-table th {
+    background: #121914;
+    padding: 12px 16px;
+    color: #9ca3af;
+    font-weight: 600;
+    border-bottom: 1px solid #233128;
+  }
+  .admin-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #1c2720;
+    vertical-align: middle;
+  }
+  .admin-table tr:hover td {
+    background: #1a251e;
+  }
+  .shop-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .shop-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #233128;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: #12a150;
+    flex-shrink: 0;
+  }
+  .shop-name-bold {
+    font-weight: 600;
+    color: #ffffff;
+  }
+  .shop-meta-muted {
+    font-size: 0.8rem;
+    color: #9ca3af;
+  }
+  .status-pill {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .status-pill.active {
+    background: rgba(18, 161, 80, 0.2);
+    color: #34d399;
+  }
+  .status-pill.inactive {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+  }
+  .verified-icon {
+    color: #38bdf8;
+    display: inline-flex;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 16px;
+  }
+  .modal-overlay.is-hidden { display: none; }
+  .modal-card {
+    background: #17201a;
+    border: 1px solid #233128;
+    border-radius: 14px;
+    width: 100%;
+    max-width: 640px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+    color: #fff;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #233128;
+  }
+  .modal-head h2 { margin: 0; font-size: 1.3rem; }
+  .modal-close {
+    background: none;
+    border: none;
+    color: #9ca3af;
+    font-size: 1.5rem;
+    cursor: pointer;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .form-group-full { grid-column: 1 / -1; }
+  .form-group label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #9ca3af;
+    margin-bottom: 6px;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: #0f1411;
+    border: 1px solid #2c3831;
+    color: #fff;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: #12a150;
+  }
+  .form-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid #233128;
+  }
+  .admin-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #12a150;
+    color: #ffffff;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    z-index: 2000;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .admin-toast.is-hidden {
+    opacity: 0;
+    transform: translateY(20px);
+    pointer-events: none;
+  }
+  .admin-panel {
+    margin-top: 28px;
+    background: #17201a;
+    border: 1px solid #233128;
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .admin-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .admin-panel-head h2 { font-size: 1rem; color: #fff; margin: 0; }
+  .admin-panel-note { color: #9ca3af; font-size: 0.8rem; margin: 0 0 12px; }
+  .admin-panel .admin-table-wrap { margin-top: 0; }
+  .premium-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #12a150;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .premium-badge.is-free { background: #374151; color: #d1d5db; }
+</style>
+
+<header class="admin-header">
+  <div class="admin-brand">
+    <img src="/ganelaamu-logo.svg" alt="" width="32" height="32">
+    <span>Ganelaamu Admin</span>
+    <span class="admin-badge">Full Control</span>
+  </div>
+  <div class="admin-actions">
+    <div class="admin-user-pill">
+      <span>👤</span>
+      <span id="admin-user-email">Loading...</span>
+    </div>
+    <a href="/" class="admin-btn admin-btn-outline" target="_blank">🏪 Live Storefront</a>
+    <button id="btn-logout" class="admin-btn admin-btn-danger">Sign Out</button>
+  </div>
+</header>
+
+<main class="admin-container">
+  <div class="admin-stats">
+    <div class="stat-card">
+      <div class="stat-card-title">Total Shops</div>
+      <div class="stat-card-value" id="stat-total">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-title">Active Stores</div>
+      <div class="stat-card-value" id="stat-active" style="color: #34d399;">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-title">Verified Badges</div>
+      <div class="stat-card-value" id="stat-verified" style="color: #38bdf8;">0</div>
+    </div>
+  </div>
+
+  <div class="admin-toolbar">
+    <input type="text" id="admin-search" class="admin-search-input" placeholder="🔍 Search shops by name, island, or contact...">
+    <select id="admin-cat-filter" class="admin-select">
+      <option value="">All Categories</option>
+      <option value="Groceries">Groceries</option><option value="Home food">Home food</option><option value="Restaurant &amp; café">Restaurant &amp; café</option><option value="Bakery &amp; cakes">Bakery &amp; cakes</option><option value="Snacks &amp; treats">Snacks &amp; treats</option><option value="Fish &amp; seafood">Fish &amp; seafood</option><option value="Fashion &amp; clothing">Fashion &amp; clothing</option><option value="Beauty &amp; cosmetics">Beauty &amp; cosmetics</option><option value="Electronics">Electronics</option><option value="Top-ups &amp; gift cards">Top-ups &amp; gift cards</option><option value="Toys &amp; games">Toys &amp; games</option><option value="Baby &amp; kids">Baby &amp; kids</option><option value="Books &amp; stationery">Books &amp; stationery</option><option value="Home &amp; living">Home &amp; living</option><option value="Crafts &amp; handmade">Crafts &amp; handmade</option><option value="Flowers &amp; gifts">Flowers &amp; gifts</option><option value="Motorbike &amp; auto parts">Motorbike &amp; auto parts</option><option value="Salons &amp; spas">Salons &amp; spas</option><option value="Trips &amp; activities">Trips &amp; activities</option><option value="Sports &amp; classes">Sports &amp; classes</option><option value="Other">Other</option>
+    </select>
+    <button id="btn-add-shop" class="admin-btn admin-btn-primary">+ Add New Shop</button>
+    <button id="btn-export-month" class="admin-btn admin-btn-outline" title="Generate monthly delivery CSV in Supabase Storage">📄 Export month</button>
+    <button id="btn-delete-all-shops" class="admin-btn admin-btn-danger" title="Delete all shops from Supabase">🗑️ Delete All Shops</button>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Shop</th>
+          <th>Category</th>
+          <th>Island</th>
+          <th>Contact</th>
+          <th>Delivery / Min</th>
+          <th>Status</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="admin-shops-tbody">
+        <tr>
+          <td colspan="7" style="text-align: center; padding: 40px; color: #9ca3af;">Loading shops from Supabase...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <section class="admin-panel" aria-labelledby="admin-users-title">
+    <div class="admin-panel-head">
+      <h2 id="admin-users-title">Users &amp; premium access</h2>
+      <button type="button" id="btn-load-users" class="admin-btn admin-btn-outline">Load users</button>
+    </div>
+    <p class="admin-panel-note">Calls the <code>admin-users</code> Edge Function, which must use a service-role key.</p>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>User</th><th>Phone</th><th>Premium</th><th>Admin</th><th style="text-align: right;">Actions</th></tr>
+        </thead>
+        <tbody id="admin-users-tbody">
+          <tr><td colspan="5" style="text-align: center; padding: 24px; color: #9ca3af;">Press “Load users”.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="admin-panel" aria-labelledby="admin-untagged-title">
+    <div class="admin-panel-head">
+      <h2 id="admin-untagged-title">Untagged posts</h2>
+      <button type="button" id="btn-load-untagged" class="admin-btn admin-btn-outline">Load untagged posts</button>
+    </div>
+    <p class="admin-panel-note">Reads posts from Supabase where <code>category_slug</code> is empty.</p>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Post</th><th>Category</th><th style="text-align: right;">Action</th></tr>
+        </thead>
+        <tbody id="admin-untagged-tbody">
+          <tr><td colspan="3" style="text-align: center; padding: 24px; color: #9ca3af;">Press “Load untagged posts”.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="admin-panel" aria-labelledby="admin-delivery-title">
+    <div class="admin-panel-head">
+      <h2 id="admin-delivery-title">Delivery tracking</h2>
+      <button type="button" id="btn-load-deliveries" class="admin-btn admin-btn-outline">Load deliveries</button>
+    </div>
+    <p class="admin-panel-note">Paid delivery orders from sellers. Clear fees once billed and paid to admin.</p>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Sale</th><th>Seller</th><th>Fee</th><th>Status</th><th style="text-align: right;">Actions</th></tr>
+        </thead>
+        <tbody id="admin-deliveries-tbody">
+          <tr><td colspan="5" style="text-align: center; padding: 24px; color: #9ca3af;">Press “Load deliveries”.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- Add / Edit Modal -->
+<div class="modal-overlay is-hidden" id="shop-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="modal-title">Add New Shop</h2>
+      <button type="button" class="modal-close" id="modal-close-btn">&times;</button>
+    </div>
+    <form id="shop-form">
+      <input type="hidden" id="field-id">
+      <div class="form-grid">
+        <div class="form-group form-group-full">
+          <label for="field-name">Shop Name *</label>
+          <input type="text" id="field-name" required placeholder="e.g. Island Mart">
+        </div>
+        <div class="form-group">
+          <label for="field-category">Category *</label>
+          <select id="field-category" required>
+            <option value="Groceries">Groceries</option><option value="Home food">Home food</option><option value="Restaurant &amp; café">Restaurant &amp; café</option><option value="Bakery &amp; cakes">Bakery &amp; cakes</option><option value="Snacks &amp; treats">Snacks &amp; treats</option><option value="Fish &amp; seafood">Fish &amp; seafood</option><option value="Fashion &amp; clothing">Fashion &amp; clothing</option><option value="Beauty &amp; cosmetics">Beauty &amp; cosmetics</option><option value="Electronics">Electronics</option><option value="Top-ups &amp; gift cards">Top-ups &amp; gift cards</option><option value="Toys &amp; games">Toys &amp; games</option><option value="Baby &amp; kids">Baby &amp; kids</option><option value="Books &amp; stationery">Books &amp; stationery</option><option value="Home &amp; living">Home &amp; living</option><option value="Crafts &amp; handmade">Crafts &amp; handmade</option><option value="Flowers &amp; gifts">Flowers &amp; gifts</option><option value="Motorbike &amp; auto parts">Motorbike &amp; auto parts</option><option value="Salons &amp; spas">Salons &amp; spas</option><option value="Trips &amp; activities">Trips &amp; activities</option><option value="Sports &amp; classes">Sports &amp; classes</option><option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="field-island">Island *</label>
+          <input type="text" id="field-island" required placeholder="e.g. Malé, Hulhumalé">
+        </div>
+        <div class="form-group">
+          <label for="field-whatsapp">WhatsApp Number</label>
+          <input type="text" id="field-whatsapp" placeholder="+9609847491">
+        </div>
+        <div class="form-group">
+          <label for="field-viber">Viber Number</label>
+          <input type="text" id="field-viber" placeholder="+9609847491">
+        </div>
+        <div class="form-group">
+          <label for="field-delivery">Delivery Fee (MVR)</label>
+          <input type="number" id="field-delivery" value="0" min="0">
+        </div>
+        <div class="form-group">
+          <label for="field-min-order">Min Order (MVR)</label>
+          <input type="number" id="field-min-order" value="0" min="0">
+        </div>
+        <div class="form-group form-group-full">
+          <label for="field-logo">Logo Image URL</label>
+          <input type="url" id="field-logo" placeholder="https://...">
+        </div>
+        <div class="form-group form-group-full">
+          <label for="field-description">Description</label>
+          <textarea id="field-description" rows="3" placeholder="Tell customers about your shop, delivery hours, etc."></textarea>
+        </div>
+        <div class="form-group form-group-full">
+          <div class="form-check">
+            <input type="checkbox" id="field-verified">
+            <label for="field-verified" style="margin: 0; color: #fff;">Show Verified Store Badge</label>
+          </div>
+          <div class="form-check">
+            <input type="checkbox" id="field-active" checked>
+            <label for="field-active" style="margin: 0; color: #fff;">Active (Shop is visible and open)</label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="admin-btn admin-btn-outline" id="modal-cancel-btn">Cancel</button>
+        <button type="submit" class="admin-btn admin-btn-primary" id="modal-save-btn">Save Shop</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="admin-toast is-hidden" id="admin-toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function() {
+  const SUPABASE_URL = 'https://okapvupozbtrbaeqgqof.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_AfCsX6IpwqtC52V1rIvbrg_2sE8Ui__';
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let allShops = [];
+  let currentSession = null;
+
+  const toast = document.getElementById('admin-toast');
+  let toastTimer = null;
+  function showToast(msg, isError) {
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.style.background = isError ? '#ef4444' : '#12a150';
+    toast.classList.remove('is-hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('is-hidden'), 3500);
+  }
+
+  // 1. Verify Authentication (client-side only; production must enforce this server-side)
+  function isAdmin(session) {
+    if (!session || !session.user) return false;
+    var identities = session.user.identities || [];
+    return identities.some(function(identity) {
+      var email = (identity.identity_data && identity.identity_data.email) || identity.email || '';
+      return identity.provider === 'google' && /@gmail\.com$/i.test(email);
+    });
+  }
+  async function initAuth() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session || !isAdmin(session)) {
+      window.location.replace('/login');
+      return;
+    }
+    currentSession = session;
+    document.getElementById('admin-user-email').textContent = session.user.email;
+    loadShops();
+  }
+
+  document.getElementById('btn-logout').addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    window.location.replace('/login');
+  });
+
+  // 2. Load Shops from Supabase
+  async function loadShops() {
+    const tbody = document.getElementById('admin-shops-tbody');
+    try {
+      const { data, error } = await supabase
+        .from('shops')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      allShops = data || [];
+      renderShops();
+      updateStats();
+    } catch (err) {
+      console.error(err);
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #f87171; padding: 20px;">Error loading shops: ' + err.message + '</td></tr>';
+    }
+  }
+
+  function updateStats() {
+    document.getElementById('stat-total').textContent = allShops.length;
+    document.getElementById('stat-active').textContent = allShops.filter(s => s.is_active !== false).length;
+    document.getElementById('stat-verified').textContent = allShops.filter(s => s.show_verified_badge).length;
+  }
+
+  function renderShops() {
+    const query = document.getElementById('admin-search').value.toLowerCase().trim();
+    const catFilter = document.getElementById('admin-cat-filter').value;
+    const tbody = document.getElementById('admin-shops-tbody');
+
+    const filtered = allShops.filter(s => {
+      const matchQ = !query || 
+        (s.name && s.name.toLowerCase().includes(query)) ||
+        (s.island && s.island.toLowerCase().includes(query)) ||
+        (s.category && s.category.toLowerCase().includes(query)) ||
+        (s.whatsapp_number && s.whatsapp_number.includes(query));
+      const matchCat = !catFilter || s.category === catFilter;
+      return matchQ && matchCat;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #9ca3af;">No shops found matching your search.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(shop => {
+      const initials = (shop.name || '?').slice(0, 2).toUpperCase();
+      const thumb = shop.logo_url 
+        ? '<img class="shop-thumb" src="' + shop.logo_url + '" alt="">'
+        : '<div class="shop-thumb">' + initials + '</div>';
+      
+      const verified = shop.show_verified_badge ? '<span class="verified-icon" title="Verified Store">✓</span>' : '';
+      const isActive = shop.is_active !== false;
+
+      return '<tr data-id="' + shop.id + '">' +
+        '<td><div class="shop-cell">' + thumb + '<div><div class="shop-name-bold">' + (shop.name || 'Untitled') + verified + '</div><div class="shop-meta-muted">' + (shop.slug || '') + '</div></div></div></td>' +
+        '<td>' + (shop.category || '-') + '</td>' +
+        '<td>' + (shop.island || 'Malé') + '</td>' +
+        '<td>' + (shop.whatsapp_number || shop.viber_number || '-') + '</td>' +
+        '<td>MVR ' + (shop.delivery_fee || 0) + ' / ' + (shop.min_order || 0) + '</td>' +
+        '<td><span class="status-pill ' + (isActive ? 'active' : 'inactive') + '">' + (isActive ? 'Active' : 'Inactive') + '</span></td>' +
+        '<td style="text-align: right;">' +
+          '<button class="admin-btn admin-btn-outline btn-edit" data-id="' + shop.id + '" style="margin-right: 6px;">Edit</button>' +
+          '<button class="admin-btn admin-btn-danger btn-delete" data-id="' + shop.id + '">Delete</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    tbody.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.addEventListener('click', () => openEditModal(btn.getAttribute('data-id')));
+    });
+
+    tbody.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.addEventListener('click', () => deleteShop(btn.getAttribute('data-id')));
+    });
+  }
+
+  // Search & Filter listeners
+  document.getElementById('admin-search').addEventListener('input', renderShops);
+  document.getElementById('admin-cat-filter').addEventListener('change', renderShops);
+
+  // Modal Handling
+  const modal = document.getElementById('shop-modal');
+  const modalClose = document.getElementById('modal-close-btn');
+  const modalCancel = document.getElementById('modal-cancel-btn');
+  const form = document.getElementById('shop-form');
+
+  function openAddModal() {
+    form.reset();
+    document.getElementById('field-id').value = '';
+    document.getElementById('field-active').checked = true;
+    document.getElementById('modal-title').textContent = 'Add New Shop';
+    modal.classList.remove('is-hidden');
+  }
+
+  function openEditModal(id) {
+    const shop = allShops.find(s => String(s.id) === String(id));
+    if (!shop) return;
+    document.getElementById('field-id').value = shop.id;
+    document.getElementById('field-name').value = shop.name || '';
+    document.getElementById('field-category').value = shop.category || '';
+    document.getElementById('field-island').value = shop.island || 'Malé';
+    document.getElementById('field-whatsapp').value = shop.whatsapp_number || '';
+    document.getElementById('field-viber').value = shop.viber_number || '';
+    document.getElementById('field-delivery').value = shop.delivery_fee || 0;
+    document.getElementById('field-min-order').value = shop.min_order || 0;
+    document.getElementById('field-logo').value = shop.logo_url || '';
+    document.getElementById('field-description').value = shop.description || '';
+    document.getElementById('field-verified').checked = !!shop.show_verified_badge;
+    document.getElementById('field-active').checked = shop.is_active !== false;
+    document.getElementById('modal-title').textContent = 'Edit Shop: ' + shop.name;
+    modal.classList.remove('is-hidden');
+  }
+
+  function closeModal() {
+    modal.classList.add('is-hidden');
+  }
+
+  document.getElementById('btn-add-shop').addEventListener('click', openAddModal);
+  modalClose.addEventListener('click', closeModal);
+  modalCancel.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  // Save Shop
+  async function insertShopRowsSafely(payload) {
+    try {
+      var probe = await supabase.from('shops').select('*').limit(1);
+      if (!probe.error && probe.data && probe.data.length) {
+        var allowed = Object.keys(probe.data[0]);
+        var filtered = {};
+        Object.keys(payload).forEach(function (key) {
+          if (allowed.indexOf(key) !== -1) filtered[key] = payload[key];
+        });
+        if (Object.keys(filtered).length) {
+          var first = await supabase.from('shops').insert([filtered]);
+          if (!first.error) return first;
+        }
+      }
+    } catch (error) {
+      /* fall through */
+    }
+    var rows = [Object.assign({}, payload)];
+    for (var attempt = 0; attempt < 12; attempt++) {
+      var result = await supabase.from('shops').insert(rows);
+      if (!result.error) return result;
+      var message = (result.error && result.error.message) || '';
+      var match = message.match(/Could not find the '([^']+)' column/);
+      if (!match || rows[0][match[1]] === undefined || Object.keys(rows[0]).length <= 1) return result;
+      delete rows[0][match[1]];
+    }
+    return { error: new Error('Could not match the shops schema') };
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('field-id').value;
+    const saveBtn = document.getElementById('modal-save-btn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    const payload = {
+      name: document.getElementById('field-name').value.trim(),
+      category: document.getElementById('field-category').value,
+      island: document.getElementById('field-island').value.trim(),
+      whatsapp_number: document.getElementById('field-whatsapp').value.trim(),
+      viber_number: document.getElementById('field-viber').value.trim(),
+      delivery_fee: Number(document.getElementById('field-delivery').value) || 0,
+      min_order: Number(document.getElementById('field-min-order').value) || 0,
+      logo_url: document.getElementById('field-logo').value.trim(),
+      description: document.getElementById('field-description').value.trim(),
+      show_verified_badge: document.getElementById('field-verified').checked,
+      is_active: document.getElementById('field-active').checked,
+      slug: document.getElementById('field-name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    };
+
+    try {
+      if (id) {
+        const { error } = await supabase.from('shops').update(payload).eq('id', id);
+        if (error) throw error;
+        showToast('Shop updated successfully!', false);
+      } else {
+        const { error } = await insertShopRowsSafely(payload);
+        if (error) throw error;
+        showToast('New shop added successfully!', false);
+      }
+      closeModal();
+      await loadShops();
+    } catch (err) {
+      showToast('Error saving: ' + err.message, true);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Shop';
+    }
+  });
+
+  // Delete Shop
+  async function deleteShop(id) {
+    const shop = allShops.find(s => String(s.id) === String(id));
+    if (!shop) return;
+    if (!confirm('Are you sure you want to permanently delete "' + shop.name + '"?')) return;
+
+    try {
+      const { error } = await supabase.from('shops').delete().eq('id', id);
+      if (error) throw error;
+      showToast('Shop deleted!', false);
+      await loadShops();
+    } catch (err) {
+      showToast('Error deleting: ' + err.message, true);
+    }
+  }
+
+  // 3. Bulk Delete All Shops
+  document.getElementById('btn-delete-all-shops').addEventListener('click', async () => {
+    if (!allShops.length) {
+      showToast('There are no shops to delete.', false);
+      return;
+    }
+    if (!confirm('Are you sure you want to permanently delete ALL ' + allShops.length + ' shops from your database?')) return;
+    const btn = document.getElementById('btn-delete-all-shops');
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+    try {
+      const { error } = await supabase.from('shops').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (error) throw error;
+      showToast('All shops deleted!', false);
+      await loadShops();
+    } catch (err) {
+      showToast('Delete error: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🗑️ Delete All Shops';
+    }
+  });
+
+  function emptyAdminRow(tbody, message, colspan) {
+    tbody.innerHTML = '';
+    var row = document.createElement('tr');
+    var cell = document.createElement('td');
+    cell.colSpan = colspan;
+    cell.style.textAlign = 'center';
+    cell.style.padding = '24px';
+    cell.style.color = '#9ca3af';
+    cell.textContent = message;
+    row.appendChild(cell);
+    tbody.appendChild(row);
+  }
+
+  async function loadUsers() {
+    var tbody = document.getElementById('admin-users-tbody');
+    emptyAdminRow(tbody, 'Loading users...', 5);
+    try {
+      var result = await supabase.functions.invoke('admin-users', { body: { action: 'list' } });
+      if (result.error) throw result.error;
+      var users = (result.data && (result.data.users || result.data)) || [];
+      tbody.innerHTML = '';
+      if (!users.length) {
+        emptyAdminRow(tbody, 'No users returned. Deploy the admin-users Edge Function.', 5);
+        return;
+      }
+      users.forEach(function (user) {
+        var meta = user.app_metadata || {};
+        var premium = meta.premium === true;
+        var admin = meta.role === 'admin' || meta.admin === true;
+        var row = document.createElement('tr');
+        var emailCell = document.createElement('td');
+        emailCell.textContent = user.email || '—';
+        var phoneCell = document.createElement('td');
+        phoneCell.textContent = user.phone || '—';
+        var statusCell = document.createElement('td');
+        var badge = document.createElement('span');
+        badge.className = 'premium-badge' + (premium ? '' : ' is-free');
+        badge.textContent = premium ? 'Premium' : 'Free';
+        statusCell.appendChild(badge);
+        var adminCell = document.createElement('td');
+        var adminBadge = document.createElement('span');
+        adminBadge.className = 'premium-badge' + (admin ? '' : ' is-free');
+        adminBadge.textContent = admin ? 'Admin' : 'User';
+        adminCell.appendChild(adminBadge);
+        var actionCell = document.createElement('td');
+        actionCell.style.textAlign = 'right';
+        var premiumButton = document.createElement('button');
+        premiumButton.type = 'button';
+        premiumButton.className = 'admin-btn ' + (premium ? 'admin-btn-outline' : 'admin-btn-primary');
+        premiumButton.textContent = premium ? 'Remove premium' : 'Grant premium';
+        premiumButton.setAttribute('data-premium-id', user.id);
+        premiumButton.setAttribute('data-premium-next', premium ? 'false' : 'true');
+        var adminButton = document.createElement('button');
+        adminButton.type = 'button';
+        adminButton.className = 'admin-btn ' + (admin ? 'admin-btn-outline' : 'admin-btn-primary');
+        adminButton.textContent = admin ? 'Remove admin' : 'Grant admin';
+        adminButton.setAttribute('data-admin-id', user.id);
+        adminButton.setAttribute('data-admin-next', admin ? 'false' : 'true');
+        actionCell.append(premiumButton, adminButton);
+        row.append(emailCell, phoneCell, statusCell, adminCell, actionCell);
+        tbody.appendChild(row);
+      });
+    } catch (error) {
+      emptyAdminRow(tbody, 'Error: ' + (error.message || 'could not load users'), 5);
+    }
+  }
+
+  document.getElementById('admin-users-tbody').addEventListener('click', async function (event) {
+    var premiumButton = event.target.closest('[data-premium-id]');
+    var adminButton = event.target.closest('[data-admin-id]');
+    var button = premiumButton || adminButton;
+    if (!button) return;
+    button.disabled = true;
+    try {
+      var body = premiumButton
+        ? { action: 'set-premium', userId: premiumButton.getAttribute('data-premium-id'), premium: premiumButton.getAttribute('data-premium-next') === 'true' }
+        : { action: 'set-admin', userId: adminButton.getAttribute('data-admin-id'), admin: adminButton.getAttribute('data-admin-next') === 'true' };
+      var result = await supabase.functions.invoke('admin-users', { body: body });
+      if (result.error) throw result.error;
+      showToast((premiumButton ? 'Premium' : 'Admin') + ' access updated.', false);
+      await loadUsers();
+    } catch (error) {
+      showToast('Error: ' + (error.message || 'could not update access'), true);
+      button.disabled = false;
+    }
+  });
+
+  async function loadUntagged() {
+    var tbody = document.getElementById('admin-untagged-tbody');
+    emptyAdminRow(tbody, 'Loading untagged posts...', 3);
+    try {
+      var fields = 'id,item_name,caption,category_slug';
+      var nullResult = await supabase.from('posts').select(fields).is('category_slug', null);
+      var emptyResult = await supabase.from('posts').select(fields).eq('category_slug', '');
+      if (nullResult.error) throw nullResult.error;
+      if (emptyResult.error) throw emptyResult.error;
+      var rows = (nullResult.data || []).concat(emptyResult.data || []);
+      tbody.innerHTML = '';
+      if (!rows.length) {
+        emptyAdminRow(tbody, 'No untagged posts found.', 3);
+        return;
+      }
+      rows.forEach(function (post) {
+        var row = document.createElement('tr');
+        var postCell = document.createElement('td');
+        postCell.textContent = post.item_name || post.caption || post.id;
+        var categoryCell = document.createElement('td');
+        var select = document.createElement('select');
+        select.className = 'admin-select';
+        select.innerHTML = '<option value="">Choose category</option>' + '<option value="grocery">Groceries</option><option value="homefood">Home food</option><option value="rest">Restaurant &amp; café</option><option value="bakery">Bakery &amp; cakes</option><option value="snack">Snacks &amp; treats</option><option value="fish">Fish &amp; seafood</option><option value="fashion">Fashion &amp; clothing</option><option value="beauty">Beauty &amp; cosmetics</option><option value="elec">Electronics</option><option value="topup">Top-ups &amp; gift cards</option><option value="toys">Toys &amp; games</option><option value="baby">Baby &amp; kids</option><option value="books">Books &amp; stationery</option><option value="living">Home &amp; living</option><option value="craft">Crafts &amp; handmade</option><option value="flower">Flowers &amp; gifts</option><option value="auto">Motorbike &amp; auto parts</option><option value="salon">Salons &amp; spas</option><option value="trips">Trips &amp; activities</option><option value="sports">Sports &amp; classes</option><option value="other">Other</option>';
+        categoryCell.appendChild(select);
+        var actionCell = document.createElement('td');
+        actionCell.style.textAlign = 'right';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'admin-btn admin-btn-primary';
+        button.textContent = 'Save category';
+        button.setAttribute('data-post-id', post.id);
+        actionCell.appendChild(button);
+        row.append(postCell, categoryCell, actionCell);
+        tbody.appendChild(row);
+      });
+    } catch (error) {
+      emptyAdminRow(tbody, 'Error: ' + (error.message || 'could not load posts'), 3);
+    }
+  }
+
+  document.getElementById('admin-untagged-tbody').addEventListener('click', async function (event) {
+    var button = event.target.closest('[data-post-id]');
+    if (!button) return;
+    var select = button.closest('tr').querySelector('select');
+    var slug = select && select.value;
+    if (!slug) {
+      showToast('Choose a category first.', true);
+      return;
+    }
+    button.disabled = true;
+    try {
+      var result = await supabase.from('posts').update({ category_slug: slug }).eq('id', button.getAttribute('data-post-id'));
+      if (result.error) throw result.error;
+      showToast('Category saved.', false);
+      button.textContent = 'Saved';
+    } catch (error) {
+      showToast('Error: ' + (error.message || 'could not save category'), true);
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-export-month').addEventListener('click', async () => {
+    var now = new Date();
+    var last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    var month = last.getFullYear() + '-' + String(last.getMonth() + 1).padStart(2, '0');
+    var chosen = window.prompt('Month to export (YYYY-MM):', month);
+    if (!chosen) return;
+    try {
+      var result = await supabase.functions.invoke('monthly-report', { body: { month: chosen } });
+      if (result.error) throw result.error;
+      showToast('Monthly CSV generated in transaction-csv/' + chosen + '/', false);
+    } catch (error) {
+      showToast('Export failed: ' + (error.message || 'function unavailable'), true);
+    }
+  });
+
+  function loadDeliveries() {
+    var tbody = document.getElementById('admin-deliveries-tbody');
+    var inquiries = [];
+    try {
+      inquiries = JSON.parse(localStorage.getItem('ganelaamu-inquiries-v1') || '[]');
+    } catch (error) {
+      inquiries = [];
+    }
+    var deliveries = inquiries.filter(function (item) { return item.status === 'paid' && item.delivery; });
+    tbody.innerHTML = '';
+    if (!deliveries.length) {
+      emptyAdminRow(tbody, 'No paid delivery orders.', 5);
+      return;
+    }
+    var options = ['started packing', 'delivery on the way', 'delivered to customer', 'delivered to ferry'];
+    deliveries.forEach(function (item) {
+      var row = document.createElement('tr');
+      var sale = document.createElement('td');
+      sale.textContent = item.item || 'Sale';
+      var seller = document.createElement('td');
+      seller.textContent = item.sellerName || 'Seller';
+      var fee = document.createElement('td');
+      fee.textContent = item.deliveryPaid ? 'Cleared' : 'MVR 5 pending';
+      var statusCell = document.createElement('td');
+      var select = document.createElement('select');
+      select.className = 'admin-select';
+      select.setAttribute('data-delivery-status', item.id);
+      options.forEach(function (option) {
+        var el = document.createElement('option');
+        el.value = option;
+        el.textContent = option;
+        el.selected = item.deliveryStatus === option;
+        select.appendChild(el);
+      });
+      statusCell.appendChild(select);
+      var action = document.createElement('td');
+      action.style.textAlign = 'right';
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'admin-btn ' + (item.deliveryPaid ? 'admin-btn-outline' : 'admin-btn-primary');
+      button.textContent = item.deliveryPaid ? 'Fee cleared' : 'Clear fee';
+      button.setAttribute('data-clear-fee', item.id);
+      button.disabled = Boolean(item.deliveryPaid);
+      action.appendChild(button);
+      row.append(sale, seller, fee, statusCell, action);
+      tbody.appendChild(row);
+    });
+  }
+
+  document.getElementById('admin-deliveries-tbody').addEventListener('change', function (event) {
+    var select = event.target.closest('[data-delivery-status]');
+    if (!select) return;
+    var inquiries = [];
+    try { inquiries = JSON.parse(localStorage.getItem('ganelaamu-inquiries-v1') || '[]'); } catch (error) { inquiries = []; }
+    var item = inquiries.find(function (entry) { return entry.id === select.getAttribute('data-delivery-status'); });
+    if (!item) return;
+    item.deliveryStatus = select.value;
+    localStorage.setItem('ganelaamu-inquiries-v1', JSON.stringify(inquiries));
+    showToast('Delivery status updated: ' + select.value, false);
+  });
+
+  document.getElementById('admin-deliveries-tbody').addEventListener('click', function (event) {
+    var button = event.target.closest('[data-clear-fee]');
+    if (!button) return;
+    var inquiries = [];
+    try { inquiries = JSON.parse(localStorage.getItem('ganelaamu-inquiries-v1') || '[]'); } catch (error) { inquiries = []; }
+    var item = inquiries.find(function (entry) { return entry.id === button.getAttribute('data-clear-fee'); });
+    if (!item) return;
+    item.deliveryPaid = true;
+    localStorage.setItem('ganelaamu-inquiries-v1', JSON.stringify(inquiries));
+    showToast('Delivery fee cleared with admin.', false);
+    loadDeliveries();
+  });
+
+  document.getElementById('btn-load-users').addEventListener('click', loadUsers);
+  document.getElementById('btn-load-untagged').addEventListener('click', loadUntagged);
+  document.getElementById('btn-load-deliveries').addEventListener('click', loadDeliveries);
+
+  initAuth();
+})();
+</script>
+</body>
+</html>
